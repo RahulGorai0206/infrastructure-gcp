@@ -1,10 +1,7 @@
 project_id = "rahul-production-us"
-# vpc_network = "prod-us-main-vpc"
 region = "us-east4"
 
 service_project_id               = "rahul-production-us"
-cloudflare_api_token_secret_name = "prod_us_cloudflare-api-key-secret"
-cloudflare_zone_id               = "blank"
 
 mysql_instance = {
   mysql_prod = {

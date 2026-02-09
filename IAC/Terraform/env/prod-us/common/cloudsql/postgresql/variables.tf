@@ -13,20 +13,9 @@ variable "project_id" {
   type        = string
 }
 
-variable "cloudflare_zone_id" {
-  description = "Cloudflare Zone ID"
-  type        = string
-}
-
 variable "service_project_id" {
   type        = string
   description = "The Google Cloud project ID where the resources will be created."
-}
-
-variable "cloudflare_api_token_secret_name" {
-  type        = string
-  sensitive   = true
-  description = "The name of the GCP Secret Manager secret containing the Cloudflare API token."
 }
 
 variable "create_timeout" {

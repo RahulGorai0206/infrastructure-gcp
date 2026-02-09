@@ -1,5 +1,5 @@
 module "gcs_bucket" {
-  source             = "../../../../modules/cloud_storage"
+  source             = "../../../modules/cloud_storage"
   project_id         = var.project_id
   for_each           = var.gcs_bucket
   name               = each.value.app_name
@@ -20,18 +20,10 @@ module "gcs_bucket" {
   website            = each.value.website
 }
 
-resource "google_storage_managed_folder" "folder" {
-  for_each = var.gcs_managed_folders
-  bucket   = each.value.bucket_name
-  name     = each.value.bucket_folder
-}
-
 resource "google_storage_managed_folder_iam_member" "member" {
   for_each       = var.gcs_managed_folder_iam_bindings
   bucket         = each.value.bucket_name
   managed_folder = each.value.bucket_folder
   member         = each.value.member
   role           = each.value.role
-
-  depends_on = [google_storage_managed_folder.folder]
 }

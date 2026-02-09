@@ -1,3 +1,6 @@
+/******************************************
+  Outputs of service_account emails
+ *****************************************/
 output "service_account_emails" {
   description = "A list of the created Service Account Emails"
   value       = [for sa in module.service_accounts : sa.email]

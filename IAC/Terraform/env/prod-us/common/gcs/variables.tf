@@ -63,15 +63,6 @@ variable "gcs_bucket" {
   }))
 }
 
-variable "gcs_managed_folders" {
-  description = "A map of managed folders to create."
-  type = map(object({
-    bucket_name   = string
-    bucket_folder = string
-  }))
-  default = {}
-}
-
 variable "gcs_managed_folder_iam_bindings" {
   description = "A map of role and member bindings to apply to the gcs managed folder."
   type = map(object({

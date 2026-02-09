@@ -4,8 +4,6 @@ vpc_name                   = "prod-us-main-vpc"
 project_id                 = "rahul-production-us"
 
 service_project_id               = "rahul-production-us"
-cloudflare_api_token_secret_name = "prod_us_cloudflare-api-key-secret"
-cloudflare_zone_id               = "blank"
 
 create_timeout = "1h"
 

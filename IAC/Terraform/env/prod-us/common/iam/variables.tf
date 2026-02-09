@@ -1,7 +1,10 @@
+/******************************************
+  service_account variables
+ *****************************************/
+
 variable "project_id" {
-  description = "The ID of the GCP project to manage IAM policies for."
   type        = string
-  default     = "rahul-production-us"
+  description = "The GCP project ID"
 }
 
 variable "service_account_configs" {
@@ -16,13 +19,3 @@ variable "service_account_configs" {
   }))
   default = {}
 }
-
-variable "github_sa_iam" {
-  description = "Configuration for the GitHub OIDC service account and the roles to be granted."
-  type = object({
-    service_account_email = string
-    iam_roles             = list(string)
-  })
-  default = null
-}
-

@@ -5,10 +5,6 @@ terraform {
       source  = "hashicorp/google"
       version = "7.8.0"
     }
-    cloudflare = {
-      source  = "cloudflare/cloudflare"
-      version = ">= 5.6"
-    }
   }
 
   provider_meta "google" {
