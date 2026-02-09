@@ -1,0 +1,1 @@
+# This file is intentionally left empty to destroy the resources previously defined here.

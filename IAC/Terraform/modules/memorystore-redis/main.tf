@@ -1,0 +1,86 @@
+resource "google_redis_instance" "default" {
+
+  provider           = google-beta
+  project            = var.project
+  name               = var.name
+  tier               = var.tier
+  replica_count      = var.tier == "STANDARD_HA" ? var.replica_count : null
+  read_replicas_mode = var.tier == "STANDARD_HA" ? var.read_replicas_mode : null
+  memory_size_gb     = var.memory_size_gb
+  connect_mode       = var.connect_mode
+
+  region                  = var.region
+  location_id             = var.location_id
+  alternative_location_id = var.alternative_location_id
+
+  authorized_network   = var.authorized_network
+  customer_managed_key = var.customer_managed_key
+
+  redis_version = var.redis_version
+  # redis_configs      = var.redis_configs
+  display_name      = var.display_name
+  reserved_ip_range = var.reserved_ip_range
+  # secondary_ip_range = var.secondary_ip_range
+
+  labels = var.labels
+
+  auth_enabled = var.auth_enabled
+
+  transit_encryption_mode = var.transit_encryption_mode
+
+  dynamic "maintenance_policy" {
+    for_each = var.maintenance_policy != null ? [var.maintenance_policy] : []
+    content {
+      weekly_maintenance_window {
+        day = maintenance_policy.value["day"]
+        start_time {
+          hours   = maintenance_policy.value["start_time"]["hours"]
+          minutes = maintenance_policy.value["start_time"]["minutes"]
+          seconds = maintenance_policy.value["start_time"]["seconds"]
+          nanos   = maintenance_policy.value["start_time"]["nanos"]
+        }
+      }
+    }
+  }
+
+  dynamic "persistence_config" {
+    for_each = var.persistence_config != null ? [var.persistence_config] : []
+    content {
+      persistence_mode    = persistence_config.value["persistence_mode"]
+      rdb_snapshot_period = persistence_config.value["rdb_snapshot_period"]
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Optional DNS record - created alongside Redis instance
+resource "cloudflare_dns_record" "primary" {
+  count   = var.create_dns_record ? 1 : 0
+  zone_id = var.cloudflare_zone_id
+  name    = "${var.name}-redis.${var.dns_domain}"
+  content = google_redis_instance.default.host
+  type    = "A"
+  ttl     = 1
+  proxied = false
+
+  lifecycle {
+    precondition {
+      condition     = var.cloudflare_zone_id != null && var.dns_domain != null
+      error_message = "cloudflare_zone_id and dns_domain are required when create_dns_record = true"
+    }
+  }
+}
+
+resource "cloudflare_dns_record" "replica" {
+  # Only create replica DNS if: DNS enabled AND tier is HA AND replicas are enabled
+  count   = var.create_dns_record && var.tier == "STANDARD_HA" && var.read_replicas_mode == "READ_REPLICAS_ENABLED" ? 1 : 0
+  zone_id = var.cloudflare_zone_id
+  name    = "${var.name}-ro-redis.${var.dns_domain}"
+  content = google_redis_instance.default.read_endpoint
+  type    = "A"
+  ttl     = 1
+  proxied = false
+}

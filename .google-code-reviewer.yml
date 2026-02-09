@@ -1,0 +1,31 @@
+additionalInstructions: |
+  This is a Terraform infrastructure as code repository managing GCP resources with multiple environments:
+  - IAC/Terraform/env/dev/ = staging environment
+  - IAC/Terraform/env/prod/ = production environment
+  - IAC/Terraform/env/prod-eu/ = production EU environment
+
+  When reviewing files, check the file path to determine which environment is being modified.
+
+  Focus on the following:
+  - Resource dependencies and ordering issues
+  - Missing or incorrect resource tags that are required for our organization
+  - Syntax errors or invalid resource configurations
+  - Naming inconsistencies - resources that don't follow the established naming conventions in the codebase
+  - Obvious spelling errors in resource names, tags, or descriptions
+
+  DO NOT comment on:
+  - Hardcoded values (many values are intentionally hardcoded for this infrastructure)
+  - Suggestions to "verify values in the cloud console" - assume all values are intentional
+  - Cosmetic or style issues unless they impact functionality
+  - Minor improvements that don't affect deployment or security
+  - "Best practice" suggestions about configuration values unless there's an actual security vulnerability or deployment-blocking issue
+
+reviewFocus:
+  - infrastructure-as-code
+  - security
+  - error-handling
+
+projectContext: |
+  Terraform infrastructure as code repository managing GCP resources. Many values are intentionally 
+  hardcoded as they represent stable infrastructure configuration. Focus on actual errors and security 
+  issues, not on suggesting to move hardcoded values to variables.

@@ -1,0 +1,45 @@
+options:
+  logging: CLOUD_LOGGING_ONLY
+projectId: rbn-development
+steps:
+  - name: us-east4-docker.pkg.dev/serverless-runtimes/utilities/gcs-fetcher:public-image-next
+    args:
+    - --type=ZipArchive
+    - --location=gs://dev-cloud-function-source-us-east4-gcs/staging-zips/distributions-handler-staging/distributions-handler-staging.zip
+    - --timeout_gcs=false
+  - name: gcr.io/cloud-builders/gcloud
+    entrypoint: sh
+    args:
+    - '-c'
+    - |
+      cat << EOF > project.toml
+      [[build.env]]
+      name = "GOOGLE_FUNCTION_TARGET"
+      value = "handler"
+      [[build.env]]
+      name = "GOOGLE_RUNTIME_VERSION"
+      value = "20.9.0"
+      [[build.env]]
+      name = "GOOGLE_VENDOR_NPM_DEPENDENCIES"
+      value =  "true"
+      [[build.env]]
+      name = "GOOGLE_NODE_RUN_SCRIPTS"
+      value =  ""
+      EOF
+  - name: 'gcr.io/cloud-builders/gcloud'
+    entrypoint: sh
+    args:
+    - '-c'
+    - |
+      ls -a
+  - name: gcr.io/k8s-skaffold/pack
+    entrypoint: pack
+    args:
+    - build
+    - us-east4-docker.pkg.dev/rbn-development/dev-us-east4-cloud-function-images-gar/distributions-handler-staging:v1.0.0
+    - --builder
+    - gcr.io/buildpacks/builder:latest
+    - --network
+    - cloudbuild
+images:
+  - us-east4-docker.pkg.dev/rbn-development/dev-us-east4-cloud-function-images-gar/distributions-handler-staging:v1.0.0

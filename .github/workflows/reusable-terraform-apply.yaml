@@ -1,0 +1,107 @@
+name: "Reusable Terraform Apply"
+
+on:
+  workflow_call:
+    inputs:
+      matrix:
+        required: true
+        type: string
+      environment:
+        required: true
+        type: string
+    secrets:
+      GCP_PROJECT_DEV:
+        required: false
+      GCP_PROJECT_PROD_US:
+        required: false
+      GCP_PROJECT_PROD_EU:
+        required: false
+      GCP_PROJECT_RAHUL_ORG:
+        required: false
+      GCP_INFRA_IDP:
+        required: false
+      GCP_INFRA_GHA_SERVICE_ACCOUNT:
+        required: false
+      ACTIONS_APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: "read"
+  id-token: "write"
+
+jobs:
+  terraform-apply:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(inputs.matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Authenticate to Google Cloud (Dev)
+        if: inputs.environment == 'dev'
+        uses: "google-github-actions/auth@v2"
+        with:
+          token_format: access_token
+          access_token_lifetime: 900s
+          project_id: ${{ secrets.GCP_PROJECT_DEV }}
+          workload_identity_provider: ${{ secrets.GCP_INFRA_IDP }}
+          service_account: ${{ secrets.GCP_INFRA_GHA_SERVICE_ACCOUNT }}
+
+      - name: Authenticate to Google Cloud (Prod)
+        if: inputs.environment == 'prod-us'
+        uses: "google-github-actions/auth@v2"
+        with:
+          token_format: access_token
+          access_token_lifetime: 900s
+          project_id: ${{ secrets.GCP_PROJECT_PROD_US }}
+          workload_identity_provider: ${{ secrets.GCP_INFRA_IDP }}
+          service_account: ${{ secrets.GCP_INFRA_GHA_SERVICE_ACCOUNT }}
+
+      - name: Authenticate to Google Cloud (Prod EU)
+        if: inputs.environment == 'prod-eu'
+        uses: "google-github-actions/auth@v2"
+        with:
+          token_format: access_token
+          access_token_lifetime: 900s
+          project_id: ${{ secrets.GCP_PROJECT_PROD_EU }}
+          workload_identity_provider: ${{ secrets.GCP_INFRA_IDP }}
+          service_account: ${{ secrets.GCP_INFRA_GHA_SERVICE_ACCOUNT }}
+
+      - name: Authenticate to Google Cloud (Rahul Org)
+        if: inputs.environment == 'rahul-org'
+        uses: "google-github-actions/auth@v2"
+        with:
+          token_format: access_token
+          access_token_lifetime: 900s
+          project_id: ${{ secrets.GCP_PROJECT_RAHUL_ORG }}
+          workload_identity_provider: ${{ secrets.GCP_INFRA_IDP }}
+          service_account: ${{ secrets.GCP_INFRA_GHA_SERVICE_ACCOUNT }}
+
+      - name: Generate GitHub App Token
+        uses: tibdex/github-app-token@v2
+        id: generate-token
+        with:
+          app_id: ${{ vars.ACTIONS_APP_ID }}
+          private_key: ${{ secrets.ACTIONS_APP_PRIVATE_KEY }}
+
+      - name: Configure Git for private modules
+        run: |
+          git config --global url."https://x-access-token:${{ steps.generate-token.outputs.token }}@github.com/".insteadOf "https://github.com/"
+
+      - name: "Terraform Init for ${{ matrix.dir }}"
+        id: init
+        working-directory: ${{ matrix.dir }}
+        run: terraform init
+
+      - name: "Terraform Apply for ${{ matrix.dir }}"
+        id: apply
+        working-directory: ${{ matrix.dir }}
+        run: terraform apply -auto-approve

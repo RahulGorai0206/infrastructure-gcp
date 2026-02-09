@@ -1,0 +1,9 @@
+data "google_secret_manager_secret_version" "cloudflare_api_token" {
+  secret  = local.cloudflare_api_token_secret_name
+  project = local.service_project_id
+}
+
+provider "cloudflare" {
+  api_token = data.google_secret_manager_secret_version.cloudflare_api_token.secret_data
+}
+

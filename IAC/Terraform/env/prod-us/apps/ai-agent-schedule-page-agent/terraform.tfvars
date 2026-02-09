@@ -1,0 +1,212 @@
+service_project_id               = "rahul-production-us"
+cloudflare_api_token_secret_name = "prod_us_cloudflare-api-key-secret"
+cloudflare_zone_id               = "blank"
+
+
+# pubsub_config = {
+#   "map-upload-events-staging" = {
+#     service_project_id = "rahul-production-us"
+#     topic_name = "map-upload-events-staging"
+#     topic_labels = {
+#       env    = "prod-us"
+#       region = "us-east4"
+#     }
+#   }
+# }
+
+# ----------------------------------------------------
+# Artifact Registry ---
+# ----------------------------------------------------
+
+
+service_account_configs = {
+  ai-agent-schedule-page-agent = {
+    service_account_name    = "ai-agent-schedule-page-agent"
+    custom_role_id          = "ai_agent_schedule_page_agent_role"
+    custom_role_permissions = ["storage.objects.get", "storage.objects.list"]
+    project_level_roles     = ["roles/secretmanager.secretAccessor", "roles/storage.objectUser", "roles/aiplatform.user", "projects/rahul-production-us/roles/ai_agent_schedule_page_agent_role"]
+  }
+}
+
+cloud_run = {
+  "ai-agent-schedule-page-agent" = {
+    service_name                  = "ai-scheduling-agent"
+    datadog_service_name          = "ai-agent-schedule-page-agent"
+    location                      = "us-east4"
+    create_service_account        = false
+    service_account               = "ai-agent-schedule-page-agent@rahul-production-us.iam.gserviceaccount.com"
+    cloud_run_deletion_protection = false
+    invoker_iam_disabled          = true
+    ingress                       = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+    service_labels = {
+      tier    = "web"
+      env     = "prod-us"
+      purpose = "ai-agent-schedule-page-agent"
+    }
+    vpc_access = {           # This need to be added only for the services with private internal connectivity
+      egress = "ALL_TRAFFIC" #  or "ALL_TRAFFIC"
+      network_interfaces = {
+        network    = "projects/rahul-management/global/networks/prod-us-main-vpc"
+        subnetwork = "projects/rahul-management/regions/us-east4/subnetworks/prod-us-vpc-access-pvt-us-east4-subnet"
+      }
+    }
+    volumes = [
+      {
+        name = "prod_us_rahul-agent-base"
+        secret = {
+          secret = "prod_us_rahul-agent-base"
+          items = {
+            path    = "prod_us_rahul-agent-base.json"
+            version = "latest"
+          }
+        }
+      },
+      {
+        name = "prod_aws_rahul-agent-base"
+        secret = {
+          secret = "prod_aws_rahul-agent-base"
+          items = {
+            path    = "prod_aws_rahul-agent-base.json"
+            version = "latest"
+          }
+        }
+      },
+      {
+        name = "prod_us_rahul-agent-schedule-page-agent"
+        secret = {
+          secret = "prod_us_rahul-agent-schedule-page-agent"
+          items = {
+            path    = "prod_us_rahul-agent-schedule-page-agent.json"
+            version = "latest"
+          }
+        }
+      },
+      {
+        name = "prod_aws_rahul-agent-schedule-page-agent"
+        secret = {
+          secret = "prod_aws_rahul-agent-schedule-page-agent"
+          items = {
+            path    = "prod_aws_rahul-agent-schedule-page-agent.json"
+            version = "latest"
+          }
+        }
+      }
+    ]
+    containers = [
+      {
+        container_image = "us-east4-docker.pkg.dev/rbn-development/dev-us-east4-ai-agent-scheduling-agent-gar/scheduling-agent:production"
+        container_name  = "ai-agent-schedule-page-agent"
+        ports = {
+          container_port = 8000
+          name           = "http1"
+        }
+        env_vars = {
+          "ENV_SECRETS_CONFIG_DIR" = "/etc/env-secrets.d"
+        }
+        volume_mounts = [
+          {
+            name       = "prod_us_rahul-agent-base"
+            mount_path = "/etc/env-secrets.d/30_secrets"
+          },
+          {
+            name       = "prod_aws_rahul-agent-base"
+            mount_path = "/etc/env-secrets.d/20_secrets"
+          },
+          {
+            name       = "prod_us_rahul-agent-schedule-page-agent"
+            mount_path = "/etc/env-secrets.d/40_secrets"
+          },
+          {
+            name       = "prod_aws_rahul-agent-schedule-page-agent"
+            mount_path = "/etc/env-secrets.d/01_secrets"
+          },
+        ]
+        resources = {
+          cpu_idle = false
+          limits = {
+            cpu    = "1000m"
+            memory = "1Gi"
+          }
+        }
+        startup_probe = {
+          initial_delay_seconds = 0
+          timeout_seconds       = 1
+          period_seconds        = 1
+          failure_threshold     = 120
+          http_get = {
+            path         = "/_healthz"
+            port         = 8000
+            http_headers = []
+          }
+        }
+        liveness_probe = {
+          initial_delay_seconds = 10
+          timeout_seconds       = 2
+          period_seconds        = 15
+          failure_threshold     = 3
+          http_get = {
+            path         = "/_healthz"
+            port         = 8000
+            http_headers = []
+          }
+        }
+      }
+    ]
+    max_instance_request_concurrency = "100"
+    scaling = {
+      min_instance_count = 0
+      max_instance_count = 100 # TODO: Revert to original scaling: 5
+    }
+  }
+}
+
+# ------------------------------------------------------------------
+# Serverless Neg configurations
+# ------------------------------------------------------------------
+
+region   = "us-east4"
+neg_name = "prod-us-ai-agent-schedule-page-agent-us-east4-neg"
+
+serverless_negs = {
+  "prod-us-ai-agent-schedule-page-agent-us-east4-neg" = { # names might changes as per the naming for the load balancers and cloud run services
+    cloud_run_services = ["ai-scheduling-agent"]          # supply respective cloud run services
+  },
+}
+
+# ----------------------------------------------------
+# Google ext-certs ---
+# ----------------------------------------------------
+host_project_id  = "rahul-management"
+certificate_name = "prod-us-ai-agent-schedule-page-agent-cert"
+domain_names = [
+  "ai-agent-schedule-page-agent.rahul.com",
+]
+location = "global"
+
+
+
+/******************************************
+  Details of Load Balancer configurations
+ *****************************************/
+
+prefix               = "prod-us"
+ext_lb_name          = "ai-agent-schedule-page-agent"
+certificate_map_name = "prod-us-ai-agent-schedule-page-agent-cert-map"
+backend_services = {
+  "ai-agent-schedule-page-agent" = {
+    protocol   = "HTTP"
+    enable_cdn = false
+    region     = "us-east4"
+    neg_name   = "prod-us-ai-agent-schedule-page-agent-us-east4-neg"
+  },
+}
+default_backend_key = "ai-agent-schedule-page-agent"
+routing_rules = [
+  {
+    hostnames            = ["ai-agent-schedule-page-agent.rahul.com"]
+    default_backend_key  = "ai-agent-schedule-page-agent"
+    path_rules           = []
+    path_redirects       = []
+    backend_bucket_paths = []
+  }
+]

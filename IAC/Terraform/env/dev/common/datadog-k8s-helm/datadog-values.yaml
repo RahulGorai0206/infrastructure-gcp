@@ -1,0 +1,80 @@
+# Datadog Agent with Logs, APM, Processes, and System Probe enabled
+targetSystem: "linux"
+datadog:
+  apiKeyExistingSecret: datadog-secret
+  clusterName: dev-us-east4-cluster-gke
+  containerExclude: "name:datadog-agent name:datadog-cluster-agent kube_namespace:actions-runner-system kube_namespace=kube-system"
+  # serviceAccountName: datadog-agent-sa-staging
+  tags: []
+  dogstatsd:
+    port: 8125
+    useHostPort: true
+    nonLocalTraffic: true
+  logs:
+    enabled: false
+    containerCollectAll: false
+    containerCollectUsingFiles: true
+  logLevel: info
+  env:
+    - name: DD_APM_ENV
+      value: "dev"
+    - name: DD_APM_ANALYZED_SPANS
+      value: "rahul-atlas|express.request=1,rahul-atlas-http-client|http.request=1,rahul-frontend-service|express.request=1,rahul-frontend-service-http-client|http.request=1,rahul-assistant-service|express.request=1,rahul-assistant-service-http-client|http.request=1,graphql-gateway|express.request=1,graphql-gateway-http-client|http.request=1,rahul-status-board-service|express.request=1,rahul-status-board-service-http-client|http.request=1,rahul-slackbot|express.request=1,rahul-slackbot-http-client|http.request=1,oauth-service|express.request=1,oauth-service-http-client|http.request=1,rahul-webhooks-okhttp|okhttp.http=1"
+    - name: DD_LOG_LEVEL
+      value: "info"
+  apm:
+    portEnabled: true
+    socketPath: /var/run/datadog/apm.socket
+    hostSocketPath: /var/run/datadog/
+  processAgent:
+    enabled: true
+    #processCollection: true
+  # gpuMonitoring:
+  #   enabled: false
+  networkMonitoring:
+    enabled: true
+    conntrack_init_timeout: 10s
+  securityAgent:
+    serviceMonitoring:
+      runtime:
+        enabled: true
+        activityDump:
+          enabled: false
+# agents:
+#   image:
+#     tagSuffix: "jmx"
+#   containers:
+#     agent:
+#       env:
+#       - name: DD_APM_ANALYZED_SPANS
+#         value: "rahul-atlas|express.request=1,rahul-atlas-http-client|http.request=1,rahul-frontend-service|express.request=1,rahul-frontend-service-http-client|http.request=1,rahul-assistant-service|express.request=1,rahul-assistant-service-http-client|http.request=1,graphql-gateway|express.request=1,graphql-gateway-http-client|http.request=1,rahul-status-board-service|express.request=1,rahul-status-board-service-http-client|http.request=1,rahul-slackbot|express.request=1,rahul-slackbot-http-client|http.request=1,oauth-service|express.request=1,oauth-service-http-client|http.request=1,rahul-webhooks-okhttp|okhttp.http=1"
+#       - name: DD_PROCESS_AGENT_ENABLED
+#         value: "true"
+#       # - name: DD_ENABLE_NVML_DETECTION
+#       #   value: "false"
+#   volumes:
+#     - name: dd-jmx-config
+#       configMap:
+#         name: datadog-config
+#         items:
+#         - key: jmx-config
+#           path: jmx.yaml
+#     - name: dd-proxysql-config
+#       configMap:
+#         name: datadog-config
+#         items:
+#         - key: proxysql-config
+#           path: proxysql.yaml
+#   volumeMounts:
+#     - name: dd-jmx-config
+#       mountPath: /etc/datadog-agent/conf.d/jmx.d/
+#       readOnly: true
+#     - name: dd-proxysql-config
+#       mountPath: /etc/datadog-agent/conf.d/proxysql.d/
+#       readOnly: true
+clusterAgent:
+  replicas: 2
+  createPodDisruptionBudget: true
+  containerExclude: "name:datadog-agent name:datadog-cluster-agent kube_namespace:actions-runner-system kube_namespace=kube-system"
+remoteConfiguration:
+  enabled: true
