@@ -1,3 +1,135 @@
+# Terraform Infrastructure as Code (IaC)
+
+This repository contains Terraform modules and environment callers for provisioning Google Cloud Platform (GCP) infrastructure. It uses a modular caller/root pattern so environments can safely consume shared, versioned resource blueprints.
+
+## Purpose
+
+- Provide reusable Terraform modules for common GCP resources.
+- Allow environment-specific deployments via caller modules under `IAC/Terraform/env/`.
+- Enforce separation of concerns: modules = resource logic; env callers = environment configuration and remote state.
+
+## Quick Links
+
+- File: [IAC/Terraform](IAC/Terraform)
+- Root modules: [IAC/Terraform/modules](IAC/Terraform/modules)
+- Environments: [IAC/Terraform/env](IAC/Terraform/env)
+
+## Repository Layout
+
+IAC/Terraform
+- modules/       # Reusable root modules (the blueprints)
+- env/           # Environment-specific calling modules and deployments
+
+Each module in `modules/` is intended to be generic and parameterized. Example modules present in this repo:
+
+- artifact-registry
+- cloud_storage
+- cloud-dns
+- cloud-run
+- cloud-vpn
+- cloudsql (with `mysql/` and `postgresql/` submodules)
+- compute-engine (with `linux-vm`)
+- gke
+- iam (contains `custom-role`, `helper`, `member-iam`, `service-account-new`)
+- networking (contains `cloud_dns`, `firewall`, `nat_gateway`, `private_service_access`, `subnets`, `vpc`)
+
+Example environment layout (under `IAC/Terraform/env/`):
+
+- `<environment>/common/` — shared resources for the environment (e.g., `artifact-registry`, `cloudsql`, `gke`, `iam`, `gcs`, `cloud-run`, `compute-engine`, `networking`, `cloud_vpn`).
+- `<environment>/host/` — host project resources that manage Shared VPC and core networking for the environment.
+- `<environment>/apps/` — per-application deployment directories (each with its own state/workspace).
+
+## Core Principles
+
+- Modularity: keep resource logic in `modules/` and environment wiring in `env/`.
+- Environment isolation: each deployment directory under `env/` manages its own Terraform state.
+- Configuration-driven: use `terraform.tfvars` files in caller directories to supply environment values.
+
+## Dev Setup (cross-platform)
+
+Install Terraform, `tflint`, and the Google Cloud SDK for your platform, then authenticate.
+
+- macOS (Homebrew):
+```bash
+brew install terraform tflint google-cloud-sdk
+tflint --init
+gcloud auth application-default login
+```
+
+- Windows (PowerShell, Chocolatey):
+```powershell
+choco install terraform tflint google-cloud-sdk
+tflint --init
+gcloud auth application-default login
+```
+
+- Linux / Manual: follow the official installation guides for Terraform, `tflint`, and the Google Cloud SDK. After installing:
+```bash
+tflint --init
+gcloud auth application-default login
+```
+
+## Standard Deployment Workflow
+
+Run these commands from the specific deployment directory under `IAC/Terraform/env/<environment>/...`.
+
+1. Initialize:
+```bash
+terraform init
+```
+2. Format & validate (also run linting):
+```bash
+terraform fmt
+$(git rev-parse --show-toplevel)/scripts/run_lint_suite.sh .
+```
+3. Plan:
+```bash
+terraform plan -out=tfplan
+```
+4. Apply:
+```bash
+terraform apply "tfplan"
+```
+
+## State Management
+
+Each deployment directory uses a remote GCS backend (configured in `backend.tf`) so Terraform state is centralized and locks are enabled to prevent concurrent `apply` operations.
+
+## Conventions
+
+- Keep modules parameterized and side-effect free where possible.
+- Environment callers should only set variables and provide backend configuration, not change module internals.
+- Use `terraform.tfvars` files for environment-specific parameters.
+
+## Validation & Linting
+
+- `terraform fmt` — ensure HCL formatting.
+- `terraform validate` — checks configuration syntax and basic provider requirements.
+- `tflint` — provider-specific linting rules (initialized with `tflint --init`).
+- `scripts/run_lint_suite.sh` — repository helper that runs multiple checks.
+
+## Adding Modules or Environments
+
+1. Add or update a module in `IAC/Terraform/modules/` and keep inputs/outputs stable where possible.
+2. Add a caller under `IAC/Terraform/env/<environment>/` that references the module and provides `terraform.tfvars`.
+3. Run format, linting and a plan in the new caller directory.
+
+## Useful Files
+
+- `IAC/Terraform/modules/*` — module sources.
+- `IAC/Terraform/env/*` — environment callers and deployment directories.
+- `scripts/run_lint_suite.sh` — linting helper (repo root).
+
+## Contribution
+
+Create a PR with a clear description, include a plan/apply run where applicable (or a preview plan), and request review for networking or host changes.
+
+## Support / Contacts
+
+Open an issue or ping the infrastructure team in your org's Slack channel for questions about module usage, backend configuration, or deployment policies.
+
+---
+Generated to match repository structure and workflows. If you want additional sections (examples, diagram, or ownership info), tell me what to include.
 # Terraform Infrastructure as Code (IaC) Repository
 
 This is central repository for all Google Cloud Platform infrastructure, managed via Terraform. This document serves as a technical guide for the deployment, management, and maintenance of the services defined herein.
@@ -42,6 +174,36 @@ IAC/Terraform
     │
     └── prod-us/
         # ... (Structure is replicated for each environment)
+    
+### **`modules/` - Root Modules**
+
+This directory contains the source-of-truth Terraform HCL code. Each subdirectory is a self-contained module defining a specific GCP resource (e.g., the `cloud-run` module contains the `google_cloud_run_v2_service` resource definition). **Modify these files only to introduce new features, fix bugs, or change the fundamental behavior of a resource type across all environments.**
+
+Common modules present in this repository (examples):
+- `artifact-registry`
+- `cloud_storage`
+- `cloud-dns`
+- `cloud-run`
+- `cloud-vpn`
+- `cloudsql` (contains `mysql/` and `postgresql/` submodules)
+- `compute-engine` (contains `linux-vm`)
+- `gke`
+- `iam` (contains `custom-role`, `helper`, `member-iam`, `service-account-new`)
+- `networking` (contains `cloud_dns`, `firewall`, `nat_gateway`, `private_service_access`, `subnets`, `vpc`)
+
+If you add or change modules, keep them generic and parameterized so environment callers under `env/` can consume them without local edits.
+
+**Repository Terraform Layout**
+
+The repository follows a clear caller/root pattern:
+- `env/` — environment-specific calling modules and deployments. Each environment (for example `prod-us`) contains directories like `common/` and `host/` and further subfolders for resources (e.g., `artifact-registry`, `gke`, `iam`, `networking`). Each deployment directory is intended to be a separate Terraform workspace with its own remote state (see State Management).
+- `modules/` — reusable root modules (the blueprints) consumed by `env/` callers.
+
+Example environment layout (found under `IAC/Terraform/env/`):
+- `prod-us/common/` — shared resources for the environment (e.g., `artifact-registry`, `cloudsql`, `gke`, `iam`, `gcs`, `cloud-run`, `compute-engine`, `networking`, `cloud_vpn`).
+- `env/<environment>/host/` — host project resources that manage Shared VPC and core networking for the environment.
+
+This structure enforces separation of concerns: root modules contain resource logic while `env/` callers define environment-specific variables and remote state configuration.
 ```
 
 ### **`modules/` - Root Modules**
@@ -94,8 +256,24 @@ These are business-critical resources managed in the `host` configuration.
 
 ## 4. Dev Setup
 
+Install the developer tools for your platform. Examples below — pick the method that fits your system.
+
+- macOS (Homebrew):
 ```
-brew install terraform tflint
+brew install terraform tflint google-cloud-sdk
+tflint --init
+gcloud auth application-default login
+```
+
+- Windows (PowerShell, Chocolatey):
+```
+choco install terraform tflint google-cloud-sdk
+tflint --init
+gcloud auth application-default login
+```
+
+- Manual / Other platforms: follow the official install guides for Terraform, tflint, and the Google Cloud SDK. After installing, run:
+```
 tflint --init
 gcloud auth application-default login
 ```
